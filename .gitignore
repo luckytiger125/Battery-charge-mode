@@ -1,0 +1,18 @@
+# Frontend
+frontend/node_modules/
+frontend/dist/
+*.local
+
+# .NET / Desktop
+desktop/bin/
+desktop/obj/
+desktop/wwwroot/
+dist/
+.vs/
+*.user
+*.suo
+
+# OS / Logs
+.DS_Store
+Thumbs.db
+*.log

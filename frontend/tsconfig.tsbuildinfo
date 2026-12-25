@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/batteryhero.tsx","./src/components/modeselector.tsx","./src/components/quicksettingsdrawer.tsx","./src/components/statuspill.tsx","./src/components/titlebar.tsx","./src/lib/bridge.ts","./src/types/battery.ts"],"version":"5.8.3"}
