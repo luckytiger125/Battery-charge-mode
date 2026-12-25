@@ -29,15 +29,17 @@ try {
 }
 
 Write-Host '[3/3] Checking Inno Setup compiler (optional)...' -ForegroundColor Cyan
-$iscc = Get-Command iscc -ErrorAction SilentlyContinue
-if (-not $iscc) {
-    $defaultIscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-    if (Test-Path $defaultIscc) { $iscc = Get-Item $defaultIscc }
+$isccPath = $null
+$isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
+if ($isccCmd) {
+    $isccPath = $isccCmd.Source
+} elseif (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe') {
+    $isccPath = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 }
 
-if ($iscc) {
+if ($isccPath) {
     $iss = Join-Path $root 'installer\setup.iss'
-    & $iscc.FullName "/DMyAppVersion=$Version" $iss
+    & $isccPath "/DMyAppVersion=$Version" $iss
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup build failed.' }
     Write-Host "Installer built in: $(Join-Path $root 'release')" -ForegroundColor Green
 } else {
