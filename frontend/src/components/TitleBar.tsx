@@ -32,18 +32,18 @@ export function TitleBar({
       onMouseDown={handleMouseDown}
       className="flex shrink-0 items-center justify-between px-4 pt-3.5 pb-2.5 cursor-grab active:cursor-grabbing select-none"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
           <motion.span
             animate={{ backgroundColor: accentHex, boxShadow: `0 0 10px ${accentHex}` }}
             transition={{ duration: 0.35 }}
             className="h-2 w-2 rounded-full"
           />
         </span>
-        <span className="text-[13px] font-semibold tracking-tight text-white/90">
+        <span className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-white/90">
           电池充电模式
         </span>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-white/55">
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-white/55">
           {isAdmin ? channelName : '受限'}
         </span>
       </div>

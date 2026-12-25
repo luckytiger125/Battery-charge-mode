@@ -32,6 +32,11 @@ public sealed class MainForm : Form
         public int Left, Right, Top, Bottom;
     }
 
+    private const int LogicalWidth = 440;
+    private const int LogicalHeight = 696;
+    private const int MinLogicalWidth = 400;
+    private const int MinLogicalHeight = 560;
+
     private readonly bool _isDev;
     private readonly WebView2 _webView;
     private readonly BridgeHandler _bridge;
@@ -53,13 +58,13 @@ public sealed class MainForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(11, 12, 15);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        ClientSize = new Size(416, 628);
-        MinimumSize = new Size(380, 520);
+        AutoScaleMode = AutoScaleMode.None;
+        ApplyDpiScaledSize(DeviceDpi);
         MaximizeBox = false;
         ShowInTaskbar = true;
         DoubleBuffered = true;
+
+        DpiChanged += (_, e) => ApplyDpiScaledSize(e.DeviceDpiNew);
 
         _bridge = new BridgeHandler(
             providerManager,
@@ -87,6 +92,8 @@ public sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        ApplyDpiScaledSize(DeviceDpi);
+        CenterToScreen();
 
         try
         {
@@ -103,6 +110,19 @@ public sealed class MainForm : Form
         {
             // Ignore on older Windows builds
         }
+    }
+
+    private void ApplyDpiScaledSize(int dpi)
+    {
+        var scale = Math.Max(1.0, dpi / 96.0);
+        MinimumSize = new Size(
+            (int)Math.Round(MinLogicalWidth * scale),
+            (int)Math.Round(MinLogicalHeight * scale)
+        );
+        ClientSize = new Size(
+            (int)Math.Round(LogicalWidth * scale),
+            (int)Math.Round(LogicalHeight * scale)
+        );
     }
 
     private void BeginNativeDrag()
