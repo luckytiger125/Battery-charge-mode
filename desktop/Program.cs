@@ -77,6 +77,8 @@ internal static class Program
             a.Equals("--status", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--set", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--topup", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--register-task", StringComparison.OrdinalIgnoreCase) ||
+            a.Equals("--unregister-task", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--help", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("-h", StringComparison.OrdinalIgnoreCase));
 
@@ -95,8 +97,26 @@ BatteryChargeMode CLI
   --password <pwd>         Optional BIOS administrator password for --set / --topup
   --topup                  Enable one-time 100% Top-Up (auto-restores previous limit when full)
   --tray                   Launch silently into system tray (no WebView2 until opened)
+  --register-task          Register No-UAC Scheduled Task (+ optional --autostart)
+  --unregister-task        Remove No-UAC Scheduled Task
 """);
             return 0;
+        }
+
+        if (args.Any(a => a.Equals("--register-task", StringComparison.OrdinalIgnoreCase)))
+        {
+            var autoStart = args.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase));
+            var createShortcut = !args.Any(a => a.Equals("--no-shortcut", StringComparison.OrdinalIgnoreCase));
+            var status = new TaskSchedulerService().Configure(true, autoStart, createShortcut);
+            Console.WriteLine(JsonSerializer.Serialize(status, CliJsonOptions));
+            return string.IsNullOrEmpty(status.Error) ? 0 : 1;
+        }
+
+        if (args.Any(a => a.Equals("--unregister-task", StringComparison.OrdinalIgnoreCase)))
+        {
+            var status = new TaskSchedulerService().Configure(false, false, false);
+            Console.WriteLine(JsonSerializer.Serialize(status, CliJsonOptions));
+            return string.IsNullOrEmpty(status.Error) ? 0 : 1;
         }
 
         string? password = null;

@@ -15,6 +15,13 @@
 - **计划任务免 UAC 与开机自启**：一键注册 Windows 高权限计划任务并生成桌面免 UAC 快捷方式，可选登录 5 秒后免 UAC 自动拉起。
 - **CLI 无头模式**：支持命令行零界面毫秒切换，方便接入快捷键工具或自动化脚本。
 
+## 下载与安装
+
+前往 [GitHub Releases](https://github.com/luckytiger125/hp-battery-charge-mode/releases) 下载对应版本（均已内置 .NET 运行时，**无需额外安装依赖**）：
+
+- **安装包（推荐）**：`BatteryChargeMode-v*-Setup-win-x64.exe` — 安装至固定目录，向导内置「免 UAC 桌面快捷方式」「开机免 UAC 自启」勾选，支持 Windows「应用和功能」一键干净卸载（自动清理计划任务）。
+- **便携绿色版**：`BatteryChargeMode-v*-Portable-win-x64.zip` — 解压即用，无需安装。
+
 ## CLI 命令行用法
 
 ```powershell

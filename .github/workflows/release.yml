@@ -33,25 +33,36 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Build frontend and publish desktop app
-        shell: pwsh
-        run: .\build.ps1
-
-      - name: Package release zip
+      - name: Resolve version
+        id: ver
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF_NAME -like 'v*') { $env:GITHUB_REF_NAME } else { 'dev' }
-          Compress-Archive -Path .\dist\* -DestinationPath ".\BatteryChargeMode-$version-win-x64.zip" -Force
+          $raw = if ($env:GITHUB_REF_NAME -like 'v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '2.1.0-dev' }
+          $numeric = ($raw -split '-')[0]
+          echo "tag=$raw" >> $env:GITHUB_OUTPUT
+          echo "numeric=$numeric" >> $env:GITHUB_OUTPUT
 
-      - name: Upload build artifact
+      - name: Build self-contained app & Inno Setup installer
+        shell: pwsh
+        run: .\build.ps1 -Version "${{ steps.ver.outputs.numeric }}"
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .\release | Out-Null
+          Compress-Archive -Path .\dist\* -DestinationPath ".\release\BatteryChargeMode-v${{ steps.ver.outputs.tag }}-Portable-win-x64.zip" -Force
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: BatteryChargeMode-win-x64
-          path: BatteryChargeMode-*-win-x64.zip
+          path: release/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: BatteryChargeMode-*-win-x64.zip
+          files: |
+            release/BatteryChargeMode-*-Setup-win-x64.exe
+            release/BatteryChargeMode-*-Portable-win-x64.zip
           generate_release_notes: true
