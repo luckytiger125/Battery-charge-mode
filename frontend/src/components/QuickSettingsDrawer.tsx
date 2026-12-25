@@ -6,16 +6,24 @@ import {
   Activity,
   Check,
   Loader2,
+  AppWindow,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { BatteryInfo, BiosState, TaskStatusInfo } from '../types/battery';
+import type {
+  AppSettings,
+  BatteryInfo,
+  ChargePolicyState,
+  TaskStatusInfo,
+} from '../types/battery';
 
 interface QuickSettingsDrawerProps {
   task: TaskStatusInfo;
+  settings: AppSettings;
   battery: BatteryInfo;
-  bios: BiosState;
+  policy: ChargePolicyState;
   isAdmin: boolean;
   onConfigureTask: (enabled: boolean, autoStart: boolean) => Promise<void>;
+  onToggleTrayResident: (enabled: boolean) => Promise<void>;
 }
 
 function ToggleSwitch({
@@ -55,13 +63,15 @@ function ToggleSwitch({
 
 export function QuickSettingsDrawer({
   task,
+  settings,
   battery,
-  bios,
+  policy,
   isAdmin,
   onConfigureTask,
+  onToggleTrayResident,
 }: QuickSettingsDrawerProps) {
   const [open, setOpen] = useState(false);
-  const [busyKey, setBusyKey] = useState<'uac' | 'autostart' | null>(null);
+  const [busyKey, setBusyKey] = useState<'uac' | 'autostart' | 'tray' | null>(null);
 
   const handleToggleNoUac = async () => {
     setBusyKey('uac');
@@ -83,6 +93,15 @@ export function QuickSettingsDrawer({
     }
   };
 
+  const handleToggleTray = async () => {
+    setBusyKey('tray');
+    try {
+      await onToggleTrayResident(!settings.trayResidentEnabled);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   return (
     <section className="shrink-0 rounded-xl border border-white/[0.07] bg-[#12141A]/85 overflow-hidden">
       <button
@@ -93,11 +112,16 @@ export function QuickSettingsDrawer({
       >
         <div className="flex items-center gap-2 text-[12px] font-medium text-white/75">
           <ShieldOff className="h-3.5 w-3.5 text-white/45" />
-          <span>免 UAC 启动与电池详情</span>
+          <span>启动设置与硬件详情</span>
           {task.registered && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
               <Check className="h-2.5 w-2.5" />
-              计划任务已开启
+              免 UAC
+            </span>
+          )}
+          {settings.trayResidentEnabled && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+              托盘
             </span>
           )}
         </div>
@@ -121,6 +145,24 @@ export function QuickSettingsDrawer({
             className="overflow-hidden border-t border-white/[0.06]"
           >
             <div className="flex flex-col gap-3 p-3.5 text-[11.5px]">
+              {/* Lightweight Tray Resident row */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-medium text-white/85">
+                    <AppWindow className="h-3.5 w-3.5 text-violet-400" />
+                    <span>轻量托盘常驻（释放 WebView2）</span>
+                  </div>
+                  <p className="mt-0.5 text-[10.5px] text-white/45">
+                    关闭窗口后销毁界面省内存，保留托盘快切与单次充满自动恢复
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={settings.trayResidentEnabled}
+                  loading={busyKey === 'tray'}
+                  onChange={() => void handleToggleTray()}
+                />
+              </div>
+
               {/* Task Scheduler No-UAC row */}
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -165,11 +207,11 @@ export function QuickSettingsDrawer({
                 </p>
               )}
 
-              {/* Battery & BIOS telemetry */}
+              {/* Battery & Provider telemetry */}
               <div className="border-t border-white/[0.06] pt-2.5">
                 <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-white/55">
                   <Activity className="h-3 w-3" />
-                  <span>硬件遥测</span>
+                  <span>硬件遥测与底层通道</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 tabular-nums">
                   <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
@@ -186,18 +228,31 @@ export function QuickSettingsDrawer({
                         : '未上报'}
                     </div>
                   </div>
-                  {battery.cycleCount != null && (
+                  <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                    <div className="text-[10px] text-white/40">底层驱动通道</div>
+                    <div className="mt-0.5 truncate font-medium text-white/85">
+                      {policy.capabilities.channelName}
+                    </div>
+                  </div>
+                  {battery.cycleCount != null ? (
                     <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
                       <div className="text-[10px] text-white/40">循环次数</div>
                       <div className="mt-0.5 font-medium text-white/85">
                         {battery.cycleCount} 次
                       </div>
                     </div>
+                  ) : (
+                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                      <div className="text-[10px] text-white/40">设备厂商</div>
+                      <div className="mt-0.5 truncate font-medium text-white/85">
+                        {policy.capabilities.vendorName}
+                      </div>
+                    </div>
                   )}
                   <div className="col-span-2 rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                    <div className="text-[10px] text-white/40">BIOS 原始键值</div>
+                    <div className="text-[10px] text-white/40">固件原始键值</div>
                     <div className="mt-0.5 truncate font-mono text-[10.5px] text-white/75">
-                      {bios.current ?? '未读取'}
+                      {policy.rawValue ?? policy.currentMode ?? '未读取'}
                     </div>
                   </div>
                 </div>

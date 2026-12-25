@@ -1,7 +1,9 @@
 import type {
+  AppSettings,
   AppStateResponse,
   BatteryInfo,
-  SetModeResponse,
+  ChargePolicyState,
+  PolicyMutationResponse,
   TaskStatusInfo,
 } from '../types/battery';
 
@@ -73,8 +75,17 @@ function invokeHost<T>(action: string, payload?: Record<string, unknown>): Promi
   });
 }
 
-// --- Browser Preview Mock State (used only when opened outside WebView2) ---
+// --- Browser Preview Mock State (for local UI & animation testing) ---
+let mockControlKind: 'modes' | 'slider' = 'modes';
 let mockCurrent = 'Maximize Battery Health Management';
+let mockThreshold = 80;
+let mockSettings: AppSettings = {
+  trayResidentEnabled: false,
+  topUpActive: false,
+  topUpRestoreMode: null,
+  topUpRestoreThreshold: null,
+  softwareTargetPercent: 80,
+};
 let mockTask: TaskStatusInfo = {
   registered: false,
   autoStartEnabled: false,
@@ -103,37 +114,166 @@ const mockBattery: BatteryInfo = {
   cycleCount: 62,
 };
 
+function buildMockPolicy(): ChargePolicyState {
+  if (mockControlKind === 'slider') {
+    return {
+      available: true,
+      capabilities: {
+        providerId: 'asus-atk-wmi',
+        vendorName: 'ASUS / HP EC',
+        channelName: 'EC 滑块',
+        controlKind: 'slider',
+        minPercent: 40,
+        maxPercent: 100,
+        supportsBiosPassword: false,
+        requiresSoftwareDaemon: false,
+        supportsTopUp: true,
+      },
+      currentMode: `${mockThreshold}%`,
+      options: ['60%', '80%', '100%'],
+      thresholdPercent: mockThreshold,
+      rawValue: `EC Limit ${mockThreshold}%`,
+      error: null,
+    };
+  }
+
+  const inferred =
+    mockCurrent === 'Maximize Battery Health Management'
+      ? 80
+      : mockCurrent === 'Minimize Battery Health Management'
+        ? 100
+        : null;
+
+  return {
+    available: true,
+    capabilities: {
+      providerId: 'hp-commercial-bios',
+      vendorName: 'HP',
+      channelName: 'HP BIOS',
+      controlKind: 'modes',
+      minPercent: 80,
+      maxPercent: 100,
+      supportsBiosPassword: true,
+      requiresSoftwareDaemon: false,
+      supportsTopUp: true,
+    },
+    currentMode: mockCurrent,
+    options: mockOptions,
+    thresholdPercent: inferred,
+    rawValue: mockCurrent,
+    error: null,
+  };
+}
+
+export function toggleMockControlKind() {
+  mockControlKind = mockControlKind === 'modes' ? 'slider' : 'modes';
+}
+
 async function mockInvoke<T>(
   action: string,
   payload?: Record<string, unknown>
 ): Promise<T> {
-  await new Promise((r) => setTimeout(r, action === 'setMode' ? 420 : 120));
+  await new Promise((r) => setTimeout(r, action === 'setMode' || action === 'setThreshold' ? 320 : 100));
 
   switch (action) {
     case 'getState':
       return {
-        bios: { available: true, current: mockCurrent, options: mockOptions, error: null },
+        policy: buildMockPolicy(),
         battery: mockBattery,
         task: mockTask,
+        settings: mockSettings,
         isAdmin: true,
-        exePath: 'D:\\code\\program\\battry\\desktop\\bin\\BatteryChargeMode.exe',
+        manufacturer: 'HP',
+        exePath: 'D:\\code\\program\\battry\\dist\\BatteryChargeMode.exe',
       } as T;
     case 'getBattery':
       return mockBattery as T;
     case 'setMode': {
       const val = String(payload?.value ?? mockCurrent);
       mockCurrent = val;
+      mockSettings = { ...mockSettings, topUpActive: false, topUpRestoreMode: null };
       return {
         result: {
           success: true,
           verified: true,
           returnCode: 0,
-          current: mockCurrent,
-          options: mockOptions,
+          needsPassword: false,
+          state: buildMockPolicy(),
           error: null,
         },
         battery: mockBattery,
+        settings: mockSettings,
       } as T;
+    }
+    case 'setThreshold': {
+      const pct = Number(payload?.percent ?? 80);
+      mockThreshold = Math.max(40, Math.min(100, pct));
+      mockSettings = {
+        ...mockSettings,
+        softwareTargetPercent: mockThreshold,
+        topUpActive: false,
+        topUpRestoreThreshold: null,
+      };
+      return {
+        result: {
+          success: true,
+          verified: true,
+          returnCode: 0,
+          needsPassword: false,
+          state: buildMockPolicy(),
+          error: null,
+        },
+        battery: mockBattery,
+        settings: mockSettings,
+      } as T;
+    }
+    case 'startTopUp': {
+      mockSettings = {
+        ...mockSettings,
+        topUpActive: true,
+        topUpRestoreMode: mockCurrent,
+        topUpRestoreThreshold: mockThreshold,
+      };
+      mockCurrent = 'Minimize Battery Health Management';
+      mockThreshold = 100;
+      return {
+        result: {
+          success: true,
+          verified: true,
+          returnCode: 0,
+          needsPassword: false,
+          state: buildMockPolicy(),
+          error: null,
+        },
+        battery: mockBattery,
+        settings: mockSettings,
+      } as T;
+    }
+    case 'cancelTopUp': {
+      if (mockSettings.topUpRestoreMode) mockCurrent = mockSettings.topUpRestoreMode;
+      if (mockSettings.topUpRestoreThreshold) mockThreshold = mockSettings.topUpRestoreThreshold;
+      mockSettings = {
+        ...mockSettings,
+        topUpActive: false,
+        topUpRestoreMode: null,
+        topUpRestoreThreshold: null,
+      };
+      return {
+        result: {
+          success: true,
+          verified: true,
+          returnCode: 0,
+          needsPassword: false,
+          state: buildMockPolicy(),
+          error: null,
+        },
+        battery: mockBattery,
+        settings: mockSettings,
+      } as T;
+    }
+    case 'setTrayResident': {
+      mockSettings = { ...mockSettings, trayResidentEnabled: Boolean(payload?.enabled) };
+      return mockSettings as T;
     }
     case 'configureTask': {
       const enabled = Boolean(payload?.enabled);
@@ -157,7 +297,15 @@ export const bridge = {
   getState: () => invokeHost<AppStateResponse>('getState'),
   getBattery: () => invokeHost<BatteryInfo>('getBattery'),
   setMode: (value: string, password?: string) =>
-    invokeHost<SetModeResponse>('setMode', { value, password }),
+    invokeHost<PolicyMutationResponse>('setMode', { value, password }),
+  setThreshold: (percent: number, password?: string) =>
+    invokeHost<PolicyMutationResponse>('setThreshold', { percent, password }),
+  startTopUp: (password?: string) =>
+    invokeHost<PolicyMutationResponse>('startTopUp', { password }),
+  cancelTopUp: (password?: string) =>
+    invokeHost<PolicyMutationResponse>('cancelTopUp', { password }),
+  setTrayResident: (enabled: boolean) =>
+    invokeHost<AppSettings>('setTrayResident', { enabled }),
   configureTask: (enabled: boolean, autoStart: boolean, createShortcut = true) =>
     invokeHost<TaskStatusInfo>('configureTask', { enabled, autoStart, createShortcut }),
   windowDrag: () => {

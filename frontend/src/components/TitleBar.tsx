@@ -1,19 +1,23 @@
-import { RefreshCw, Minus, X } from 'lucide-react';
+import { RefreshCw, Minus, X, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'motion/react';
 import { bridge, isWebViewHost } from '../lib/bridge';
 
 interface TitleBarProps {
   accentHex: string;
+  channelName: string;
   isAdmin: boolean;
   isRefreshing: boolean;
   onRefresh: () => void;
+  onTogglePreviewKind?: () => void;
 }
 
 export function TitleBar({
   accentHex,
+  channelName,
   isAdmin,
   isRefreshing,
   onRefresh,
+  onTogglePreviewKind,
 }: TitleBarProps) {
   const isPreview = !isWebViewHost();
 
@@ -26,7 +30,7 @@ export function TitleBar({
   return (
     <header
       onMouseDown={handleMouseDown}
-      className="flex items-center justify-between px-4 pt-3.5 pb-2.5 cursor-grab active:cursor-grabbing select-none"
+      className="flex shrink-0 items-center justify-between px-4 pt-3.5 pb-2.5 cursor-grab active:cursor-grabbing select-none"
     >
       <div className="flex items-center gap-2.5">
         <span className="relative flex h-2.5 w-2.5 items-center justify-center">
@@ -37,14 +41,25 @@ export function TitleBar({
           />
         </span>
         <span className="text-[13px] font-semibold tracking-tight text-white/90">
-          HP 电池充电模式
+          电池充电模式
         </span>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-white/50">
-          {isPreview ? 'PREVIEW' : isAdmin ? 'BIOS' : '受限'}
+        <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-white/55">
+          {isAdmin ? channelName : '受限'}
         </span>
       </div>
 
       <div className="flex items-center gap-1">
+        {isPreview && onTogglePreviewKind && (
+          <button
+            type="button"
+            onClick={onTogglePreviewKind}
+            title="切换预览形态（离散模式 / 自由滑块）"
+            className="mr-0.5 flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2 text-[10px] text-white/60 transition-colors hover:bg-white/[0.09] hover:text-white"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            <span>切换形态</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onRefresh}

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using BatteryChargeMode.Services;
+using BatteryChargeMode.Services.Providers;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -35,26 +36,41 @@ public sealed class MainForm : Form
     private readonly WebView2 _webView;
     private readonly BridgeHandler _bridge;
 
-    public MainForm(bool isDev)
+    public MainForm(
+        bool isDev,
+        Icon appIcon,
+        BatteryProviderManager providerManager,
+        BatteryInfoService batteryService,
+        TaskSchedulerService taskService,
+        AppSettingsService settingsService,
+        Action<bool> onTrayResidentChanged,
+        Action onStateMutated)
     {
         _isDev = isDev;
 
         Text = "HP 电池充电模式";
+        Icon = appIcon;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(11, 12, 15);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
-        ClientSize = new Size(416, 610);
+        ClientSize = new Size(416, 628);
         MinimumSize = new Size(380, 520);
         MaximizeBox = false;
         ShowInTaskbar = true;
         DoubleBuffered = true;
 
         _bridge = new BridgeHandler(
+            providerManager,
+            batteryService,
+            taskService,
+            settingsService,
             beginDrag: () => BeginInvoke(BeginNativeDrag),
             minimize: () => BeginInvoke(() => WindowState = FormWindowState.Minimized),
-            close: () => BeginInvoke(Close)
+            close: () => BeginInvoke(Close),
+            onTrayResidentChanged: onTrayResidentChanged,
+            onStateMutated: onStateMutated
         );
 
         _webView = new WebView2
@@ -118,7 +134,6 @@ public sealed class MainForm : Form
             _webView.CoreWebView2.WebMessageReceived += async (_, args) =>
             {
                 var raw = args.WebMessageAsJson;
-                // WebMessageAsJson returns a JSON string if posted via postMessage(obj)
                 var responseJson = await _bridge.HandleMessageAsync(raw);
                 if (!_webView.IsDisposed && _webView.CoreWebView2 is not null)
                 {
@@ -137,7 +152,7 @@ public sealed class MainForm : Form
             {
                 MessageBox.Show(
                     $"未找到前端静态资源目录：\n{wwwroot}",
-                    "HP 电池充电模式",
+                    "电池充电模式",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error
                 );
@@ -156,7 +171,7 @@ public sealed class MainForm : Form
         {
             MessageBox.Show(
                 $"初始化界面失败，请确认已安装 Microsoft Edge WebView2 Runtime。\n\n{ex.Message}",
-                "HP 电池充电模式",
+                "电池充电模式",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );

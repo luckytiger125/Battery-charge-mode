@@ -1,15 +1,25 @@
-import { Zap, Plug, Battery } from 'lucide-react';
+import { Zap, Plug, Battery, Flame } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BatteryInfo, ModeMeta } from '../types/battery';
 
 interface BatteryHeroProps {
   battery: BatteryInfo;
   modeMeta: ModeMeta;
+  thresholdPercent?: number | null;
+  topUpActive: boolean;
 }
 
-export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
-  const show80Cap = modeMeta.category === 'health80';
+export function BatteryHero({
+  battery,
+  modeMeta,
+  thresholdPercent,
+  topUpActive,
+}: BatteryHeroProps) {
+  const showCapMarker =
+    !topUpActive && thresholdPercent != null && thresholdPercent < 100 && thresholdPercent >= 40;
+  const capPosition = thresholdPercent ?? 80;
   const clampedPercent = Math.max(0, Math.min(100, battery.chargePercent));
+  const accent = topUpActive ? '#F59E0B' : modeMeta.accentHex;
 
   return (
     <motion.section
@@ -18,11 +28,11 @@ export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className="relative shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#12141A] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
     >
-      {/* Dynamic subtle ambient top glow matching active mode */}
+      {/* Dynamic subtle ambient top glow */}
       <motion.div
         aria-hidden="true"
         animate={{
-          background: `radial-gradient(120% 90% at 50% -20%, ${modeMeta.accentHex}24 0%, transparent 72%)`,
+          background: `radial-gradient(120% 90% at 50% -20%, ${accent}24 0%, transparent 72%)`,
         }}
         transition={{ duration: 0.5 }}
         className="pointer-events-none absolute inset-0"
@@ -50,15 +60,22 @@ export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
         </div>
 
         <div className="flex flex-col items-end gap-1.5 pb-0.5">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-300 ${modeMeta.badgeClass}`}
-          >
+          {topUpActive ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+              <Flame className="h-3 w-3 text-amber-400" />
+              单次充满中
+            </span>
+          ) : (
             <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: modeMeta.accentHex }}
-            />
-            {modeMeta.shortTitle}
-          </span>
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-300 ${modeMeta.badgeClass}`}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: modeMeta.accentHex }}
+              />
+              {modeMeta.shortTitle}
+            </span>
+          )}
 
           <div className="flex items-center gap-2 text-[11px] tabular-nums text-white/45">
             {battery.powerWatts != null && (
@@ -81,12 +98,12 @@ export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
             initial={{ width: 0 }}
             animate={{
               width: `${clampedPercent}%`,
-              backgroundColor: modeMeta.accentHex,
+              backgroundColor: accent,
             }}
             transition={{ type: 'spring', stiffness: 190, damping: 26 }}
             className="relative h-full rounded-full"
             style={{
-              boxShadow: `0 0 14px ${modeMeta.accentHex}66`,
+              boxShadow: `0 0 14px ${accent}66`,
             }}
           >
             {battery.isCharging && (
@@ -97,16 +114,15 @@ export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
             )}
           </motion.div>
 
-          {/* 80% threshold marker inside the bar */}
+          {/* Dynamic threshold cap marker inside the bar */}
           <AnimatePresence>
-            {show80Cap && (
+            {showCapMarker && (
               <motion.div
                 key="cap-line"
                 initial={{ opacity: 0, scaleY: 0.4 }}
-                animate={{ opacity: 1, scaleY: 1 }}
+                animate={{ opacity: 1, scaleY: 1, left: `${capPosition}%` }}
                 exit={{ opacity: 0, scaleY: 0.4 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                style={{ left: '80%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
                 className="pointer-events-none absolute top-0 bottom-0 w-[2px] -translate-x-1/2 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.9)]"
               />
             )}
@@ -118,17 +134,16 @@ export function BatteryHero({ battery, modeMeta }: BatteryHeroProps) {
           <span>0%</span>
           <div className="relative flex-1">
             <AnimatePresence>
-              {show80Cap && (
+              {showCapMarker && (
                 <motion.span
                   key="cap-label"
                   initial={{ opacity: 0, y: -3 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  animate={{ opacity: 1, y: 0, left: `${capPosition}%` }}
                   exit={{ opacity: 0, y: -3 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-                  style={{ left: '80%' }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
                   className="absolute -translate-x-1/2 -top-1.5 font-medium text-blue-300/90 whitespace-nowrap"
                 >
-                  80% 保护上限
+                  {capPosition}% 保护上限
                 </motion.span>
               )}
             </AnimatePresence>
